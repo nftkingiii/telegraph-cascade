@@ -1762,6 +1762,9 @@ textarea {
   border-top-color: var(--accent);
   animation: spin 0.9s linear infinite;
 }
+.list-note:empty {
+  display: none;
+}
 .notice {
   padding: 12px;
   border-radius: 10px;

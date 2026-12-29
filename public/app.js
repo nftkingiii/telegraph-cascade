@@ -567,15 +567,16 @@ function readLedger() {
     .then((r) => {
       listMissed = r.indexRead === false && r.lastRun ? r.lastRun : null;
       if (r.calibration) seed.calibration = r.calibration;
-      if (["calibration", "replay", "providers", "affected"].includes(state.route)) renderRight();
+      if (["calibration", "replay", "providers"].includes(state.route)) renderRight();
+      // On the affected list only the note can change. Drawing the whole step again would shut what the visitor has opened.
+      else right.querySelector(".list-note")?.replaceChildren(...listNoteText());
     })
     .catch(() => (ledgerRead = null));
 }
 // Only Woolworths' list is read this way, so only its pages can be short of a notice because of it.
-const listNote = (g) =>
-  listMissed && g.incidentId === "au-woolworths-dc"
-    ? el("p", "notice", `On ${date(listMissed, true)} the daily check could not open Woolworths' list of notices, so a newer notice from Woolworths may be missing here.`)
-    : null;
+const listNoteText = () =>
+  listMissed ? [el("p", "notice", `On ${date(listMissed, true)} the daily check could not open Woolworths' list of notices, so a newer notice from Woolworths may be missing here.`)] : [];
+const listNote = (g) => (g.incidentId === "au-woolworths-dc" ? div("list-note", ...listNoteText()) : null);
 function renderRight() {
   const g = current();
   const r = state.route;

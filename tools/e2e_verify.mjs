@@ -237,6 +237,13 @@ async function checkReportJourney(page, mobile) {
       },
     });
   });
+  // The ledger is held back until the box is open, as it is on a slow connection.
+  let release;
+  const held = new Promise((r) => (release = r));
+  await page.route("**/api/signals", async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.goto(`${base}/affected?id=au-woolworths-dc`, { waitUntil: "domcontentloaded" });
   await settle(page);
   if (mobile) {
@@ -246,6 +253,9 @@ async function checkReportJourney(page, mobile) {
   const box = page.locator("details.assurance");
   await box.locator(":scope > summary").click();
   assert.equal(asked.length, 0, "opening the check box sent nothing");
+  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/signals")), release()]);
+  await page.waitForTimeout(300);
+  assert.equal(await box.evaluate((n) => n.open), true, "what the visitor opened stays open when the ledger arrives");
   const picker = box.locator('select[aria-label="Reported effect"]');
   const f23 = String(checkable.findIndex((r) => r.findingId === "f23"));
   await picker.selectOption(f23);
