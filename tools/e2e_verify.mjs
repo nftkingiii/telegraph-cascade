@@ -489,6 +489,8 @@ try {
         await page.goto(`${base}/footprint`, { waitUntil: "domcontentloaded" });
         const addresses = [];
         page.on("request", (r) => addresses.push(decodeURIComponent(r.url())));
+        // Opened directly, the page says nothing about an incident they came from.
+        assert.doesNotMatch(await page.locator("body").innerText(), /\b(null|undefined)\b/, "no stray words on the page");
         await page.getByLabel("What you do").fill("I repair wedding dresses from home");
         await page.getByLabel("Your website domain (optional)").fill("dresses.example.com.au");
         await page.getByRole("button", { name: "Show what I depend on" }).click();

@@ -21,7 +21,7 @@ fi
 
 echo "[3/6] Telegraph protocol, cascade engine and monitor"
 node --test tools/telegraph.test.mjs tools/cascade.test.mjs tools/signals.test.mjs tools/grid.test.mjs tools/grid-detonate.test.mjs tools/sources.test.mjs tools/budget.test.mjs tools/forecasts.test.mjs tools/guard.test.mjs tools/limits.test.mjs tools/standing.test.mjs tools/webhooks.test.mjs tools/retry.test.mjs tools/soci.test.mjs tools/footprint.test.mjs tools/revenue.test.mjs tools/insight.test.mjs tools/reuse.test.mjs tools/links.test.mjs tools/dns-check.test.mjs tools/rules.test.mjs tools/land.test.mjs tools/find.test.mjs tools/situation.test.mjs tools/cases.test.mjs tools/answers.test.mjs tools/simulate.test.mjs tools/recovery.test.mjs tools/saved-answers.test.mjs tools/claim-guard.test.mjs
-node --test tools/ripples.test.mjs tools/assurance.test.mjs
+node --test tools/ripples.test.mjs tools/assurance.test.mjs tools/simulate-examples.test.mjs
 
 echo "[4/6] REST, replay, Detonate, Footprint, MCP and webhooks"
 node --test tools/conditions.test.mjs tools/next.test.mjs

@@ -11,6 +11,15 @@ const days = (n) => `${n} day${n === 1 ? "" : "s"}`;
 const LENGTH = { 24: "24 hours", 168: "7 days", 720: "30 days" };
 export const lengthOf = (hours) => LENGTH[hours] || `${hours} hours`;
 
+// The examples on Simulate. tools/simulate-examples.test.mjs checks that each gives a real answer.
+export const SIM_EXAMPLES = [
+  { label: "Telstra goes down badly for a week", target: "org:telstra", hours: 168, scenario: "worst" },
+  { label: "AWS Sydney fails for a week", target: "provider:aws-sydney", hours: 168, scenario: "worst" },
+  { label: "Microsoft has a very bad day", target: "provider:microsoft", hours: 24, scenario: "worst" },
+  { label: "Australia Post stops for a week", target: "org:australia post", hours: 168, scenario: "baseline" },
+  { label: "Port of Melbourne closes for a month", target: "infra:port-of-melbourne", hours: 720, scenario: "worst" },
+];
+
 /** Who is hit, who would be hit only if it went on, and who is shown without being counted. */
 export function groups(g) {
   const others = g.nodes.filter((n) => n.depth > 0);
