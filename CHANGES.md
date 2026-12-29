@@ -90,6 +90,7 @@ Base: commit `f9cbbf0` (25 December 2026). Each change is its own commit after i
 | `api/_lib/situation.js`, `api/_lib/entities.js`, `api/_lib/company-links.js`, `public/app.js`, `tools/situation.test.mjs` | A name only one AI service gave, with no record in ASX's directory, a saved map or a company document, is folded under "Other names one AI suggested, may not exist". What is most particular to the business is listed first, and the question asks how customers pay, who moves the goods and which regulator it answers to. "If it stopped" lines say what breaks first and how soon, marked as the AI's suggestion. No two follow-up questions are about the same thing, and a yes or no that changes nothing is dropped. |
 | `api/_lib/budget.js`, `api/situation.js`, `tools/budget.test.mjs`, `tools/saved-answers.test.mjs` | A run neither AI service could answer readably no longer uses one of a visitor's three, twice a day at most. Its money is still counted. |
 | `public/app.js`, `tools/e2e_verify.mjs` | Woolworths' Affected companies page no longer rebuilds itself, closing what the reader had open, when the notice check answers late. |
+| `api/_lib/situation.js`, `tools/situation.test.mjs` | My situation no longer asks a follow-up the visitor's own words already answer, such as where they sell after "We export beef to Japan" |
 
 ## New files
 

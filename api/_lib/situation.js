@@ -280,12 +280,15 @@ const yesNo = (options) => options.every((o) => /^(yes|no|not sure|sometimes|may
 const EMPTY = /\b(specific|particular|certain|any|dedicated|preferred|regular|external|third[- ]party|multiple|several)\b|^do(es)? (you|your \w+) (use|have|rely on|need|accept|take|work with)\b[^?]*\b(software|systems?|cards?|suppliers?|providers?|bank|internet|electricity|staff|computers?)\b/i;
 
 /** The questions to ask next: where, if no state was given, then what a miner wants to know. */
-export function nextQuestions(answers, states, asked = []) {
+export function nextQuestions(answers, states, asked = [], text = "") {
   const done = new Set(asked.map((a) => plain(a.q)));
+  // "We export beef to Japan" has already answered "Where do you sell? Japan, China, Vietnam".
+  const words = ` ${plain(text)} `;
+  const said = (x) => x.options.some((o) => plain(o).length > 3 && words.includes(` ${plain(o)} `));
   const where = { q: "Which state or territory are you in?", options: Object.keys(STATES) };
   const theirs = answers.flatMap((a) => (a.read?.asks || []).map((x) => ({ ...x, by: a.miner })))
     // "Where do you sell?" is about the list. Asking which state they are in is left to our own question.
-    .filter((x) => !/\b(state|territory)\b|\bwhere (are|is|do you (live|operate))\b/i.test(x.q) && !IDLE.test(x.q))
+    .filter((x) => !/\b(state|territory)\b|\bwhere (are|is|do you (live|operate))\b/i.test(x.q) && !IDLE.test(x.q) && !said(x))
     .filter((x) => !(yesNo(x.options) && EMPTY.test(x.q)))
     // What is on the list first, and among those the ones that offer a real choice.
     .sort((a, b) => Number(ON_THE_LIST.test(b.q)) - Number(ON_THE_LIST.test(a.q)) || Number(yesNo(a.options)) - Number(yesNo(b.options)));
@@ -504,7 +507,7 @@ export async function situation({ text, answers = [], domain = "", env = process
     serves,
     agreed: [...needs, ...serves].filter((x) => x.agreed).length,
     heard: heard.map((h) => ({ miner: h.miner, id: h.id, usable: !!h.read, ...(h.hints.length ? { partialNeeds: h.hints } : {}), why: h.read ? null : h.hints.length ? (h.cut ? "Its answer was cut off, so only part of its list could be read" : "Only the list of possible needs could be read") : h.cut ? "Its answer was cut off before the end" : h.ok ? "Its answer could not be read" : "It did not answer" })),
-    ask: nextQuestions(heard, states, added),
+    ask: nextQuestions(heard, states, added, text),
     grid: power.grid,
     gridRoutes: power.routes,
     dns: domRes.dns,
