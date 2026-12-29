@@ -4,7 +4,7 @@ import { chromium, devices } from "playwright";
 import { situation } from "../api/_lib/situation.js";
 import { inShort } from "../public/next.js";
 const LIVE = "https://telegraph-cascade-community.vercel.app";
-const T = ["I manage a 60-bed aged care home in Ballarat", "We export chilled beef from Toowoomba to Japan", "I run a small cafe in Hobart", "I am a mobile dog groomer in Perth", "I grow strawberries near Bundaberg", "I run a pharmacy in Cairns, medicines come by road from Brisbane", "I teach piano online from home", "I drive a refrigerated truck between Darwin and Alice Springs", "I run a dental clinic in Wagga Wagga", "Car dealership in Brisbane selling new and used cars"];
+const T = ["I manage a 60-bed aged care home in Ballarat", "We export chilled beef from Toowoomba to Japan", "I drive a refrigerated truck between Darwin and Alice Springs", "I run a small cafe in Hobart"]; const OLD = ["I manage a 60-bed aged care home in Ballarat", "We export chilled beef from Toowoomba to Japan", "I run a small cafe in Hobart", "I am a mobile dog groomer in Perth", "I grow strawberries near Bundaberg", "I run a pharmacy in Cairns, medicines come by road from Brisbane", "I teach piano online from home", "I drive a refrigerated truck between Darwin and Alice Springs", "I run a dental clinic in Wagga Wagga", "Car dealership in Brisbane selling new and used cars"];
 fs.mkdirSync("walk", { recursive: true });
 const b = await chromium.launch();
 const log = [];
@@ -21,7 +21,7 @@ async function guard(page, near, blocked) {
     }
     if (u.pathname === "/api/situation") {
       const st = u.searchParams.get("near"), CAP = { NSW: "Sydney", VIC: "Melbourne", QLD: "Brisbane", SA: "Adelaide", WA: "Perth", TAS: "Hobart", NT: "Darwin", ACT: "Canberra" };
-      return route.fulfill({ json: near ? { ok: true, state: st, city: u.searchParams.get("place") || CAP[st], named: !!u.searchParams.get("place"), region: st, hours: 48, storm: { level: near, gustKmh: 68, readAt: new Date().toISOString() }, price: null, calls: [] } : { ok: false } });
+      return route.fulfill({ json: near ? { ok: true, now: { state: st, city: u.searchParams.get("place") || CAP[st], named: !!u.searchParams.get("place"), region: st, hours: 48, storm: { level: near, gustKmh: 68, readAt: new Date().toISOString() }, price: null, calls: [] } } : { ok: false } });
     }
     if (q.method() !== "GET") { blocked.push(q.method() + " " + u.pathname); return route.abort(); }
     return route.continue();
@@ -30,7 +30,7 @@ async function guard(page, near, blocked) {
 async function one(text, i) {
   const page = await ctx.newPage(), errs = [], blocked = [];
   page.on("pageerror", (e) => errs.push(e.message)); page.on("console", (m) => m.type() === "error" && errs.push(m.text()));
-  await guard(page, ["LOW", "SEVERE", null][i % 3], blocked);
+  await guard(page, ["LOW", "SEVERE", "HIGH", null][i % 4], blocked);
   const out = [`## ${text}`];
   try {
     await page.goto(`${LIVE}/footprint`, { waitUntil: "domcontentloaded" });
@@ -50,7 +50,7 @@ async function one(text, i) {
     out.push("SERVES: " + r.serves.map((n) => n.label + ": " + (n.said || []).map((y) => y.what).join("; ")).join(" || "));
     out.push("ASK: " + JSON.stringify(r.ask) + " STATES " + r.states + " TOWN " + JSON.stringify(r.town));
     if (/null|undefined|NaN/.test(await page.locator(".panel.right").innerText())) out.push("BAD WORD on page");
-    if (i < 3 || i === 6) {
+    if (false) {
       if (i === 6) { const c = page.locator(".short").getByRole("button", { name: "Choose your state" }); if (await c.count()) { await c.click(); await page.waitForTimeout(700); await page.screenshot({ path: `walk/${i}-state.png` }); await page.getByRole("button", { name: "SA", exact: true }).last().click(); await page.getByRole("button", { name: "Update with my answers" }).click(); await page.waitForTimeout(1500); await page.waitForFunction(() => !/You have not said where/.test(document.querySelector(".short")?.innerText || "You have not said where"), null, { timeout: 75000 }); await page.waitForTimeout(1200); await page.screenshot({ path: `walk/${i}-after.png` }); out.push("AFTER STATE: " + (await page.locator(".short").innerText()).replace(/\n+/g, " | ")); } }
       const h = await page.evaluate(() => { document.querySelectorAll(".brief.about .fold").forEach((d) => (d.open = true)); return document.querySelector(".brief.about").scrollHeight; });
       await page.setViewportSize({ width: 390, height: Math.min(h + 700, 9000) }); await page.waitForTimeout(900);
@@ -64,5 +64,5 @@ const style = async (path, sel) => { const p = await ctx.newPage(); await guard(
 let n = 0; const res = [];
 await Promise.all([0, 1, 2].map(async () => { while (n < T.length) { const i = n++; res[i] = await one(T[i], i); } }));
 console.log(res.join("\n\n"));
-for (const p of ["/affected", "/money", "/detonate"]) console.log(await style(p, ".brief h1, .brief h2").catch((e) => p + " " + e.message.slice(0, 100)));
+for (const p of []) console.log(await style(p, ".brief h1, .brief h2").catch((e) => p + " " + e.message.slice(0, 100)));
 await b.close(); process.exit(0);

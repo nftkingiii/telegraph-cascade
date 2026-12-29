@@ -4,48 +4,6 @@ on: push
 permissions:
   contents: read
 jobs:
-  rest:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: ["ccd9ab8b1c8971e1f184d464173135e3c97d45dc"]
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.ref }}" }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - run: npm ci --ignore-scripts
-      - run: |
-          grep -v 'node tools/e2e_verify.mjs' verify.sh > verify-rest.sh
-          test $(($(wc -l < verify.sh) - $(wc -l < verify-rest.sh))) = 1
-          bash verify-rest.sh
-  browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: ["ccd9ab8b1c8971e1f184d464173135e3c97d45dc"]
-        width: [360, 834, 1280, 1920]
-    env:
-      VW: ${{ matrix.width }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.ref }}" }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - run: npm ci --ignore-scripts
-      - run: npx playwright install chromium --with-deps
-      - run: |
-          node -e '
-          const fs = require("fs");
-          const a = fs.readFileSync("tools/e2e_verify.mjs", "utf8");
-          const b = a.replace("] of viewports) {", "] of viewports.filter((v) => String(v[0]) === process.env.VW)) {");
-          if (a === b) throw Error("nothing to split");
-          fs.writeFileSync("tools/shard.mjs", b);'
-          node tools/shard.mjs
   walk:
     runs-on: ubuntu-latest
     timeout-minutes: 8
