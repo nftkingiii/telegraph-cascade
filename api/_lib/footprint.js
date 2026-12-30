@@ -353,7 +353,7 @@ export async function footprint({ orgName = "", domain = "", suppliers = [], cus
         status: hit.status,
         depth: (hit.depth ?? hit.linkSteps ?? 0) + 1,
         chain: (chain || []).map((l) => ({ from: l.from, to: l.to, relation: l.relation, status: l.status })),
-        statement: `${hit.name}, which you named as a ${suppliers.includes(name) ? "supplier" : "customer"}, is ${hit.depth === 0 ? "the origin of" : hit.standing === "possible" ? "only possibly exposed (no source says the incident reached it) in" : `${hit.depth} step(s) from the origin of`} the ${g.seed.name} cascade (${hit.status}).`,
+        statement: hit.kind === "regulator" ? `${hit.name}, which you named as a ${suppliers.includes(name) ? "supplier" : "customer"}, may be owed a report about the ${g.seed.name} incident, if conditions are met. Nothing says it was affected.` : `${hit.name}, which you named as a ${suppliers.includes(name) ? "supplier" : "customer"}, is ${hit.depth === 0 ? "the origin of" : hit.standing === "possible" ? "only possibly exposed (no source says the incident reached it) in" : `${hit.depth} step(s) from the origin of`} the ${g.seed.name} cascade (${hit.status}).`,
       });
     }
   }

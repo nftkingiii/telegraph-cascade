@@ -62,6 +62,9 @@ export function statesIn(text) {
     .map((x) => x.code);
 }
 
+/** True when the words contain at least two letters in any language. Punctuation, emoji and numbers alone describe nothing. */
+export const hasWords = (text) => (String(text || "").match(/\p{L}/gu) || []).length >= 2;
+
 const clip = (s, n) => (typeof s === "string" ? s.replace(/https?:\/\/\S+/g, "").replace(/[<>{}\u0000-\u001f]/g, " ").replace(/\s*\u2014\s*/g, ", ").replace(/\s+/g, " ").trim().slice(0, n) : "");
 const plain = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 

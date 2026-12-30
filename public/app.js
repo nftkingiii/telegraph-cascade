@@ -8,14 +8,14 @@ import { createStage } from "./stage.js";
 import { CASES, furtherBack, startCase, tidy, allCases, workOut, caseMap } from "./cases.js";
 import { createSheet } from "./sheet.js";
 import { createTide } from "./tide.js";
-import { STEPS, stepOf, inWords, head, nameOf, affectedHead, incidentOn, incidentsApart, affectedLists, moneyHead, amountCards, providersHead, weeklyCard, furtherCards, providerRows, sharedServices } from "./steps.js";
+import { STEPS, stepOf, inWords, head, nameOf, affectedHead, incidentOn, incidentsApart, affectedLists, moneyHead, amountCards, providersHead, weeklyCard, furtherCards, providerRows, sharedServices, reached } from "./steps.js";
 import { whatNext, providerComparison } from "./insight.js";
 import { find, examples } from "./find.js";
 import { inShort, nearShort, nextSteps, tell, follow, watchWords, capitalNote } from "./next.js";
 import { ripplePanel, newRipple } from "./ripple-panel.js";
 import { rippleMap, aiName } from "./ripples.js";
 import { reportPanel } from "./report-panel.js";
-import { STATUS, KINDS, projectAsOf, forecastsAsOf, stats as cascadeStats, diff, audM, range, applyStanding, companyNames, quoteCounts, VISITOR_SITUATIONS } from "./core.js";
+import { STATUS, KINDS, projectAsOf, forecastsAsOf, stats as cascadeStats, diff, audM, range, applyStanding, companyNames, quoteCounts, VISITOR_SITUATIONS, regulator } from "./core.js";
 import { badge, chip, stat, section, nodeInspector, moneyLedger, callCard, callRoute, routeSummary, questionRow, evidenceItem, verificationLine } from "./panels.js";
 
 const seed = window.CASCADE_SEED || { incidents: [], calibration: { metrics: {}, ledger: [] }, mcpEvidence: { mcp_investigations: [] } };
@@ -654,7 +654,7 @@ function drawStatus() {
 }
 // Why a request failed, in plain words. A refusal for a limit says its own reason, and trying again would not help.
 const whyFailed = (e, other) =>
-  e.limited || (e.name === "TimeoutError" ? "This took too long, so it was stopped." : e instanceof TypeError ? "The request did not get through. Check your internet connection." : other);
+  e.limited || e.reason || (e.name === "TimeoutError" ? "This took too long, so it was stopped." : e instanceof TypeError ? "The request did not get through. Check your internet connection." : other);
 // Closes the keyboard and raises the sheet, so the message at the top is in view.
 function showWaiting() {
   if (phone.matches) document.activeElement?.blur?.();
@@ -779,7 +779,7 @@ function noneAffected(s) {
 }
 function statusBar(g) {
   const counts = Object.keys(STATUS)
-    .map((k) => [k, g.nodes.filter((n) => n.status === k && n.depth !== 0 && n.standing !== "possible").length])
+    .map((k) => [k, g.nodes.filter((n) => n.status === k && n.depth !== 0 && n.standing !== "possible" && !regulator(n)).length])
     .filter(([, v]) => v);
   const total = counts.reduce((a, [, v]) => a + v, 0) || 1;
   return div(
@@ -857,12 +857,12 @@ function scenarioPanel(g) {
   const H = { best: { weeks: 1, label: "Best case" }, baseline: { weeks: 4, label: "Baseline" }, worst: { weeks: 13, label: "Worst case" } };
   const countFor = (k) => {
     const keep = scenarioKeep(g, k);
-    return g.nodes.filter((n) => (!keep || keep.has(n.id)) && n.depth > 0 && n.kind !== "market" && n.kind !== "provider").length;
+    return reached(g).filter((n) => !keep || keep.has(n.id)).length;
   };
   const counted = countFor(state.scenario);
   const same = Object.keys(H).filter((k) => k !== state.scenario && countFor(k) === counted);
   // What still differs when two scenarios count the same: the rule, how deep it reaches, and the weeks assumed.
-  const consequences = g.nodes.filter((n) => n.depth > 0 && n.kind !== "market" && n.kind !== "provider");
+  const consequences = reached(g);
   const have = (status) => consequences.filter((n) => n.status === status).length;
   const rules = {
     best: "Counts what a source confirms or states.",
@@ -872,6 +872,20 @@ function scenarioPanel(g) {
   const deepest = (k) => {
     const keep = scenarioKeep(g, k);
     return Math.max(0, ...consequences.filter((n) => !keep || keep.has(n.id)).map((n) => n.depth));
+  };
+  // Why this count can differ from the Affected page's: what this case leaves out, or what only Worst takes in.
+  const split = () => {
+    const keep = scenarioKeep(g, state.scenario);
+    const aside = consequences.filter((n) => (keep ? !keep.has(n.id) : n.status === "reported"));
+    if (!aside.length) return null;
+    const rest = consequences.filter((n) => !aside.includes(n));
+    const [estimates, news] = ["estimated", "reported"].map((s) => aside.filter((n) => n.status === s).length);
+    const on = estimates + news < aside.length ? null : !estimates ? "news reports" : news ? "estimates or news reports" : estimates === 1 ? "an estimate by a named source" : "estimates by a named source";
+    const sourced = rest.length ? `${inWords(rest.length)} ${rest.length === 1 ? "is" : "are"} ${rest.some((n) => n.status === "estimated") ? "confirmed, named by a source or estimated by one" : "confirmed or named by a source"}. ` : "";
+    const many = `${inWords(aside.length)}${rest.length ? " more" : ""}`;
+    const them = aside.length === 1 ? "it" : "them";
+    const why = on ? `${aside.length === 1 ? "rests" : "rest"} only on ${on}` : `${aside.length === 1 ? "is" : "are"} not confirmed or named by a source`;
+    return el("p", "case-split", `${sourced}${many} ${why}, ${keep ? `so this case leaves ${them} out` : `and this case includes ${them}`}.`);
   };
   const seg = div(
     "segment",
@@ -894,7 +908,8 @@ function scenarioPanel(g) {
     weekly
       ? div("amount-card what-if", span("amount-big", audM(weekly.low * h.weeks)), el("p", "", `More lost sales if it lasts ${h.weeks} more week${h.weeks > 1 ? "s" : ""}, at ${audM(weekly.low)} a week.`))
       : el("p", "notice", "No source gives a weekly loss for this one, so there is no amount to show."),
-    el("p", "", `${inWords(counted)} ${counted === 1 ? "company or group counts" : "companies or groups count"} as affected: ${{ best: "only those a source confirms or names", baseline: "those a source confirms or names, plus estimates by a named source", worst: "those a source confirms or names, plus estimates and news reports nobody has verified" }[state.scenario]}.`),
+    el("p", "", counted ? `${inWords(counted)} ${counted === 1 ? "company or group counts" : "companies or groups count"} as affected: ${{ best: "only those a source confirms or names", baseline: "those a source confirms or names, plus estimates by a named source", worst: "those a source confirms or names, plus estimates and news reports nobody has verified" }[state.scenario]}.` : "No one else is confirmed affected."),
+    split(),
     details("What each case counts",
     same.length
       ? el("p", "muted", same.length === 2 ? `All three cases count the same here (${counted}).` : `${H[state.scenario].label} and ${H[same[0]].label} count the same here (${counted}).`)
@@ -1335,7 +1350,7 @@ async function runDetonate() {
     sheet.open("half");
   } catch (e) {
     if (n !== detSeq) return;
-    Object.assign(d, { busy: false, error: { why: whyFailed(e, "The simulation could not be run."), final: !!e.limited } });
+    Object.assign(d, { busy: false, error: { why: whyFailed(e, "The simulation could not be run."), final: !!(e.limited || e.final) } });
     drawStatus();
     sheet.open("half");
   } finally {
@@ -1532,6 +1547,8 @@ function footprintForm() {
 
 // ---------- your own situation ----------
 const PRIVACY = `Your words go to two outside AI services, so leave out names and anything private. It's free for you, up to ${VISITOR_SITUATIONS} times a day. All visitors share a daily total, so it can run out.`;
+// At least two letters in any language: punctuation, emoji and numbers alone cannot say what someone does.
+const hasWords = (text) => (String(text || "").match(/\p{L}/gu) || []).length >= 2;
 const EXAMPLES = [
   "I sell strawberries at a roadside stand in Western Australia",
   "I run a hair salon in Adelaide and most people pay by card",
@@ -1553,14 +1570,23 @@ function askHere() {
     form.classList.toggle("typed", !!box.value.trim());
     renderFoot();
   };
+  let sending = false;
   const ask = async () => {
+    if (sending) return;
     const text = box.value.trim();
     if (text.length < 5) return box.focus(), toast("Write a few words about what you do.");
+    if (text.length > 300) return box.focus(), toast("Keep it to 300 characters or fewer.");
+    if (!hasWords(text)) return box.focus(), toast("Write a few words about what you do.");
     if (text !== a.result?.about) a.answers = {};
     // Nothing the visitor cannot see on this page is sent with their words.
     Object.assign(a, { text, domain: "" });
-    await go("footprint");
-    runAbout();
+    sending = true;
+    try {
+      await go("footprint");
+      runAbout();
+    } finally {
+      sending = false;
+    }
   };
   box.onkeydown = (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.preventDefault(), ask();
@@ -1594,7 +1620,10 @@ function aboutForm() {
   dom.setAttribute("aria-label", "Your website domain (optional)");
   dom.oninput = () => (a.domain = dom.value);
   const go = () => {
-    if (a.text.trim().length < 5) return box.focus(), toast("Write a few words about what you do.");
+    const words = a.text.trim();
+    if (words.length < 5) return box.focus(), toast("Write a few words about what you do.");
+    if (words.length > 300) return box.focus(), toast("Keep it to 300 characters or fewer.");
+    if (!hasWords(words)) return box.focus(), toast("Write a few words about what you do.");
     const rawDom = a.domain.trim();
     if (rawDom && !DOMAIN_RE.test(cleanDomainInput(rawDom))) return dom.focus(), toast("Enter a website domain like example.com.au, or leave it blank.");
     // New words are a new situation, so earlier answers no longer apply.
@@ -1652,7 +1681,7 @@ async function runAbout() {
     if (run !== a.run) return;
     a.result = null;
     a.error = whyFailed(e, "Neither AI service gave an answer that could be read.");
-    a.final = !!e.limited;
+    a.final = !!(e.limited || e.final);
   }
   a.busy = false;
   if (state.route !== "footprint") return;
@@ -2138,7 +2167,7 @@ async function runFootprint() {
     if (state.footprint.route) stage.select("you");
     right.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" });
   } catch (e) {
-    Object.assign(state.footprint, { checking: false, checkError: { why: whyFailed(e, "The exposure check could not be run."), final: !!e.limited } });
+    Object.assign(state.footprint, { checking: false, checkError: { why: whyFailed(e, "The exposure check could not be run."), final: !!(e.limited || e.final) } });
     drawStatus();
     sheet.open("half");
   }
@@ -2543,10 +2572,13 @@ async function boot({ keepCascade = false } = {}) {
     state.footprint.context = null;
   }
   if (stepOf(state.route) >= 0) state.step = state.route;
+  // Set the incident before drawing links, so copied and new-tab links keep the incident id.
+  const changed = id !== state.incidentId || !state.cascade;
+  state.incidentId = id;
   updateRail();
   renderFoot();
   tide.surge();
-  if (!keepCascade || id !== state.incidentId || !state.cascade) await openIncident(id);
+  if (!keepCascade || changed) await openIncident(id);
   state.selected = params.get("node") || null;
   if (state.route === "replay" && !state.asOf && state.cascade) {
     const t = timelineDates(state.cascade);

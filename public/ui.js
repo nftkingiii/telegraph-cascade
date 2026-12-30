@@ -181,7 +181,14 @@ export async function request(url, body, timeout = 24000) {
   });
   // A refusal for the day's limit carries the reason to show.
   if ([422, 429].includes(r.status)) throw Object.assign(Error(`Request failed (${r.status})`), { limited: (await r.json().catch(() => null))?.limited });
-  if (!r.ok || !r.headers.get("content-type")?.includes("json")) throw Error(`Request failed (${r.status})`);
+  if (!r.ok || !r.headers.get("content-type")?.includes("json")) {
+    // A refused input also carries its plain reason, so the page can show that instead of a generic error.
+    const body = await r.json().catch(() => null);
+    const reason = typeof body?.error === "string" && body.error ? body.error : null;
+    // A refused input will not change on a retry; a server error may, so it keeps the Try again button.
+    const final = r.status >= 400 && r.status < 500 && r.status !== 408;
+    throw Object.assign(Error(`Request failed (${r.status})`), reason ? { reason, final } : {});
+  }
   const reader = r.body.getReader(),
     decoder = new TextDecoder();
   let length = 0,

@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import detonateHandler from "../api/detonate.js";
 import cascadeHandler, { badDate } from "../api/cascade.js";
 import mcpHandler from "../api/mcp.js";
+import situationHandler from "../api/situation.js";
 import { knownCompany, refusal } from "../api/_lib/detonate.js";
+import { hasWords } from "../api/_lib/situation.js";
 
 async function call(handler, { method = "GET", url = "/", body } = {}) {
   const res = { statusCode: 200, setHeader() {}, end(text) { this.body = text ? JSON.parse(text) : null; } };
@@ -65,6 +67,22 @@ test("a company that is typed has to look like a real one", () => {
   for (const name of REAL) assert.equal(knownCompany(name), true, name);
   for (const name of NOT) assert.equal(knownCompany(name), false, JSON.stringify(name));
 });
+
+test("words with no letters and text over 300 are refused before anybody is asked", () =>
+  offline(async (asked) => {
+    for (const text of ["!!!!!!!", "12345 67890", "😀😀😀😀😀😀😀", "a!!!!"]) {
+      const r = await call(situationHandler, { method: "POST", body: { text } });
+      assert.equal(r.statusCode, 422, text);
+      assert.match(r.body.limited, /could not tell what you do/);
+      assert.equal(r.body.ok, false);
+    }
+    for (const text of ["我在西澳大利亚的一个路边摊卖草莓", "أبيع الفراولة في كشك على جانب الطريق", "I run a small cafe in Hobart"]) assert.equal(hasWords(text), true, text);
+    for (const text of ["", "   ", "!!!!!!!", "12345 67890", "😀😀😀😀😀😀😀", "a!!!!"]) assert.equal(hasWords(text), false, JSON.stringify(text));
+    const long = await call(situationHandler, { method: "POST", body: { text: "a".repeat(301) } });
+    assert.equal(long.statusCode, 400);
+    assert.match(long.body.error, /5 to 300 characters/);
+    assert.equal(asked(), 0, "nothing was asked or paid for");
+  }));
 
 test("nonsense and wrong states are refused before anybody is asked", () =>
   offline(async (asked) => {

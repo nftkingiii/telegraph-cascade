@@ -2,7 +2,7 @@
 // The guided walk through one hack: what happened, who it reached, what it cost, who says so and what could follow.
 // Every sentence is built from the saved map. Where the map has no figure, the step says so.
 import { el, div, span, btn, icon, link, date, details } from "./ui.js";
-import { KINDS, audM, range, beneficiary, gained, conditional, leftOut, periodOf } from "./core.js";
+import { KINDS, audM, range, beneficiary, gained, conditional, leftOut, periodOf, regulator } from "./core.js";
 import { badge, chip, section, verificationLine } from "./panels.js";
 import { answersBy, unanswered, testWords, isPublicData, sourceName, noReceiptsNote, providerTitle } from "./answers.js";
 
@@ -23,7 +23,7 @@ export function head(title, lead, ...more) {
   return div("brief-head", el("h1", "", title), lead ? el("p", "lead", lead) : null, ...more);
 }
 export const nameOf = (g) => g?.seed?.name || g?.nodes?.find((n) => n.depth === 0)?.name || "this organisation";
-export const reached = (g) => g.nodes.filter((n) => n.depth > 0 && n.standing !== "possible" && !["market", "provider"].includes(n.kind));
+export const reached = (g) => g.nodes.filter((n) => n.depth > 0 && n.standing !== "possible" && !["market", "provider", "regulator"].includes(n.kind));
 export const possible = (g) => g.nodes.filter((n) => n.standing === "possible");
 
 function relationOf(g, n) {
@@ -71,8 +71,10 @@ export function affectedLists(g, onPick) {
   const named = possible(g).map((n) => ({ n, said: leftOut(g, n) })).filter((x) => x.said);
   const maybe = possible(g).filter((n) => !beneficiary(n) && !named.some((x) => x.n === n));
   const winners = possible(g).filter(beneficiary);
+  const due = g.nodes.filter(regulator);
   return [
     hit.length ? section("Who was affected", el("p", "muted", "Select a name to see how it is connected and who said so."), div("companies", ...hit.map(row))) : null,
+    due.length ? section("Reports that may be due", el("p", "muted", "Applies if conditions are met."), div("companies", ...due.map((n) => btn("company", `Open ${n.name}`, () => onPick(n.id), span("company-copy", el("strong", "", n.name), el("small", "", relationOf(g, n))), icon("right", 14))))) : null,
     named.length
       ? section(
           `${inWords(named.length)} named, but not counted`,

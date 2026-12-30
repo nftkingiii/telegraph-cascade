@@ -1048,6 +1048,53 @@ try {
     await page.waitForTimeout(500);
     await ctx.close();
   }
+  // Simulate and the Affected page agree on every map: what a case counts and what it says it leaves out add up to the
+  // number on the Affected page, Worst counts them all, and nothing extra is said when nothing is left out.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    if (process.env.CASCADE_OFFLINE === "1") await page.route("https://**/*", (route) => route.abort());
+    const number = (word) => {
+      const i = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"].indexOf(word);
+      return i < 0 ? Number(word) : i;
+    };
+    const maps = loadCascades().map((g) => g.incidentId);
+    assert.equal(maps.length, 9, "all nine maps are compared");
+    const lines = {};
+    for (const id of maps) {
+      await page.goto(`${base}/affected?id=${id}`, { waitUntil: "domcontentloaded" });
+      const head = await page.locator("#right .brief h1").first().textContent({ timeout: 30000 });
+      const total = /^No one else is confirmed affected/.test(head) ? 0 : number(/^(\w+) (?:other was|others were) affected/.exec(head)?.[1]);
+      assert.ok(Number.isInteger(total), `${id}: ${head}`);
+      await page.goto(`${base}/detonate?id=${id}`, { waitUntil: "domcontentloaded" });
+      for (const label of ["Best case", "Baseline", "Worst case"]) {
+        await page.locator(".scenario-box").getByRole("button", { name: label, exact: true }).click({ timeout: 30000 });
+        const said = await page.locator(".scenario-box .segment ~ p").allTextContents();
+        const count = said.find((t) => / as affected: |^No one else is confirmed affected\.$/.test(t));
+        const counted = count.startsWith("No one else") ? 0 : number(count.split(" ")[0]);
+        const line = await page.locator(".scenario-box .case-split").allTextContents();
+        lines[`${id} ${label}`] = line[0] || null;
+        if (label === "Worst case") assert.equal(counted, total, `${id}: Worst case counts everyone on the Affected page`);
+        if (!line.length) {
+          assert.equal(counted, total, `${id}, ${label}: a smaller count is explained`);
+          continue;
+        }
+        const parts = [...line[0].matchAll(/(?:^|\. )(\w+)(?: more)? (?:is|are|rests?) /g)].map((m) => number(m[1]));
+        assert.equal(parts.reduce((a, b) => a + b, 0), total, `${id}, ${label}: ${line[0]}`);
+        if (label === "Worst case") assert.match(line[0], /and this case includes (it|them)\.$/, id);
+        else {
+          assert.match(line[0], /so this case leaves (it|them) out\.$/, id);
+          assert.equal(parts.length > 1 ? parts[0] : 0, counted, `${id}, ${label}: ${line[0]}`);
+          assert.ok(counted < total, `${id}, ${label}: nothing is left out, so nothing extra is said`);
+        }
+      }
+    }
+    assert.equal(lines["au-yotpo-retail Baseline"], "Three are confirmed or named by a source. 20 more rest only on news reports, so this case leaves them out.");
+    assert.equal(lines["au-yotpo-retail Worst case"], "Three are confirmed or named by a source. 20 more rest only on news reports, and this case includes them.");
+    assert.equal(lines["au-woolworths-dc Best case"], "Two are confirmed or named by a source. One more rests only on an estimate by a named source, so this case leaves it out.");
+    for (const key of ["au-woolworths-dc Baseline", "au-woolworths-dc Worst case", "au-home-affairs Baseline"]) assert.equal(lines[key], null, key);
+    await ctx.close();
+  }
   assert.deepEqual([...printed], [], "no page prints null, undefined or NaN");
   console.log("Headless Chrome E2E (4 viewports x 2 themes x 9 routes, guided steps, CSP, axe, journeys, reduced motion): ALL PASSED");
 } finally {

@@ -3,7 +3,7 @@
 // Panel content: incident brief, node inspector, money ledger, verification trail. Pure DOM builders.
 import { el, div, span, btn, icon, link, date, details, json } from "./ui.js";
 import { placeFor } from "./places.js";
-import { STATUS, KINDS, pathTo, audM, range, revenueCounts, conditional, marketGroups, leftOut, beneficiary, namedBy, ownerOf } from "./core.js";
+import { STATUS, KINDS, pathTo, audM, range, revenueCounts, conditional, marketGroups, leftOut, beneficiary, namedBy, ownerOf, regulator } from "./core.js";
 import { receiptSummary, receiptIntentNote } from "./answers.js";
 
 export const badge = (status, text) => span(`badge st-${status}`, text || STATUS[status]?.label || status);
@@ -164,7 +164,7 @@ export function nodeInspector(graph, id, { onPick, onClose }) {
   const head = div(
     "insp-head",
     div("row", el("h1", "", n.name), btn("icon-btn", "Close", onClose, icon("x", 18))),
-    el("small", "muted", `${KINDS[n.kind] || n.kind} · ${n.standing === "possible" ? "Possible exposure" : order(n.depth)}`),
+    el("small", "muted", regulator(n) ? "Regulator · A report may be due" : `${KINDS[n.kind] || n.kind} · ${n.standing === "possible" ? "Possible exposure" : order(n.depth)}`),
     div("row wrap", n.standing === "possible" ? chip("Possible exposure") : badge(n.status), n.ticker ? chip(`ASX: ${n.ticker}`) : null, n.industry ? chip(n.industry) : null),
     el("p", "muted", n.standing === "possible" ? whyPossible(graph, n) : STATUS[n.status]?.label ? explain(n) : ""),
   );

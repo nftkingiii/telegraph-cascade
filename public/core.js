@@ -141,6 +141,9 @@ export function recomputeDepths(nodes, links) {
   return depth;
 }
 
+// A regulator is owed a report that may be due. It is not affected, so it has no standing and no order number.
+export const regulator = (n) => n.kind === "regulator";
+
 /**
  * Affected, or only related. A consequence needs a source saying the organisation was affected (or gained), and
  * tying that to the incident or to an organisation already counted. Anything else is possible exposure: it has no
@@ -232,6 +235,7 @@ export function applyStanding({ nodes, links, findings = [] }) {
   const out = nodes.map((n) => {
     const { standing, linkSteps, ...rest } = n;
     if (n.id === origin.id) return { ...rest, standing: "consequence" };
+    if (regulator(n)) return { ...rest, depth: null, linkSteps: steps.get(n.id) ?? null };
     if (!counts(n)) return rest;
     if (order.has(n.id)) return { ...rest, standing: "consequence", depth: order.get(n.id) };
     return { ...rest, standing: "possible", depth: null, linkSteps: steps.get(n.id) ?? null };

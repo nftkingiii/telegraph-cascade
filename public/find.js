@@ -60,7 +60,7 @@ const SAYS = {
   live: () => "All current incidents",
 };
 const ANY = new Set(["detonate", "footprint", "calibration", "live"]);
-const where = (n) => (n.depth === 0 ? "Where it began" : n.standing === "possible" ? "Possible exposure" : n.depth != null ? "Affected" : "Provider");
+const where = (n) => (n.depth === 0 ? "Where it began" : n.standing === "possible" ? "Possible exposure" : n.kind === "regulator" ? "A report may be due" : n.depth != null ? "Affected" : "Provider");
 
 // Affected means a map records a consequence for it. Possible exposure is never that.
 const wasHit = (n) => n.standing === "consequence";

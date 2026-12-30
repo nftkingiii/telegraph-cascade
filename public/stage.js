@@ -5,7 +5,7 @@
 import { coast, states } from "./data/coast.js";
 import { svg, el, icon } from "./ui.js";
 import { geoLayout, ringLayout, arc, arcPoint, hash, WORLD, crowded } from "./layout.js";
-import { pathTo, conditional } from "./core.js";
+import { pathTo, conditional, regulator } from "./core.js";
 import { createMap } from "./map.js";
 import { placeFor } from "./places.js";
 
@@ -261,7 +261,7 @@ export function createStage(host, { onSelect = () => {}, onHover = () => {}, onB
       tabindex: "0",
       role: "button",
       "data-id": n.id,
-      "aria-label": `${n.name}${country(n)}. ${n.kind}. ${n.depth === 0 ? "Origin" : n.standing === "possible" ? "Possible exposure" : n.depth != null ? `${n.depth} ${n.depth === 1 ? "step" : "steps"} from the hack` : "Infrastructure"}. ${n.status}.`,
+      "aria-label": `${n.name}${country(n)}. ${n.kind}. ${n.depth === 0 ? "Origin" : n.standing === "possible" ? "Possible exposure" : regulator(n) ? "A report may be due" : n.depth != null ? `${n.depth} ${n.depth === 1 ? "step" : "steps"} from the hack` : "Infrastructure"}. ${n.status}.`,
     });
     const glyph = svg("g", { class: "glyph" });
     const r = radius(n);
@@ -310,7 +310,7 @@ export function createStage(host, { onSelect = () => {}, onHover = () => {}, onB
     const d = linkPath(l);
     if (!d) return null;
     const ord = Math.min(4, Math.max(1, depthOf(l)));
-    const g = svg("g", { class: `link k-${l.kind} s-${l.status} o-${l.kind === "infrastructure" ? "x" : ord}${l.standing === "possible" ? " possible" : ""}`, "data-id": l.id });
+    const g = svg("g", { class: `link k-${l.kind} s-${l.status} o-${l.kind === "infrastructure" || l.kind === "obligation" ? "x" : ord}${l.standing === "possible" ? " possible" : ""}`, "data-id": l.id });
     const width = l.money?.low ? Math.min(9, 1.6 + Math.sqrt(l.money.low) * 0.35) : null;
     g.append(
       svg("path", { d, class: "hit" }),

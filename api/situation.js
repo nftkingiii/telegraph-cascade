@@ -3,7 +3,7 @@
 // POST /api/situation { text: "I sell strawberries at a roadside stand", answers?: [{ q, a }], domain?: "example.com.au" }
 // What the person relies on and who relies on them, asked live of two miners, beside what is on record, sourced delays and public DNS.
 import { withDeadline } from "./_lib/telegraph.js";
-import { situation, statesIn } from "./_lib/situation.js";
+import { hasWords, situation, statesIn } from "./_lib/situation.js";
 import { cleanDomain } from "./_lib/footprint.js";
 import { input, send } from "./_lib/io.js";
 import { COST, VISITOR_SITUATIONS, WRITES, withBudget } from "./_lib/budget.js";
@@ -58,6 +58,10 @@ async function handle(req, res) {
   }
   const text = typeof b.text === "string" ? b.text.trim() : "";
   if (text.length < 5 || text.length > 300) return send(res, { ok: false, error: "Describe what you do in 5 to 300 characters." }, 400);
+  // Words that describe nothing are said to be so. Asking again would not help, so this reads like a limit, with no retry.
+  const vague = "Cascade could not tell what you do from those words. Say it in a few plain ones, such as: I run a small cafe in Hobart.";
+  // Punctuation, emoji and numbers alone cannot describe a situation. Refuse them before any AI service is asked or paid.
+  if (!hasWords(text)) return send(res, { ok: false, limited: vague, error: vague }, 422);
   const rawDomain = typeof b.domain === "string" ? b.domain.trim() : "";
   if (b.domain != null && typeof b.domain !== "string") return send(res, { ok: false, error: "Enter a website domain like example.com.au, or leave it blank." }, 400);
   const domain = rawDomain ? cleanDomain(rawDomain) : "";
@@ -72,8 +76,6 @@ async function handle(req, res) {
   const done = await asking.get(id);
   if (!done.ran) return send(res, { ok: false, limited: done.message, error: done.message }, 429);
   const { ok, unclear, ...rest } = done.value;
-  // Words that describe nothing are said to be so. Asking again would not help, so this reads like a limit, with no retry.
-  const vague = "Cascade could not tell what you do from those words. Say it in a few plain ones, such as: I run a small cafe in Hobart.";
   if (unclear) return send(res, { ok: false, limited: vague, error: vague }, 422);
   send(res, ok ? { ok, ...rest } : { ok, error: "Neither AI service gave an answer that could be read. Try again in a minute.", ...rest }, ok ? 200 : 502);
 }
