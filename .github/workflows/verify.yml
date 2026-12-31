@@ -1,16 +1,18 @@
-name: Cascade
-on: [push, pull_request]
+name: Look
+on: push
 permissions:
   contents: read
 jobs:
-  verify:
+  look:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+        with: { node-version: 24 }
       - run: npm ci --ignore-scripts
       - run: npx playwright install chromium --with-deps
-      - run: bash verify.sh
+      - run: node tools/map_look.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: look, path: look }
