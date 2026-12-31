@@ -1,16 +1,42 @@
-name: Cascade
-on: [push, pull_request]
+# Test-only branch: the whole of verify.sh for each branch, with the browser part split by screen size and theme.
+name: Full
+on: push
 permissions:
   contents: read
 jobs:
-  verify:
+  rest:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - run: |
+          grep -v 'node tools/e2e_verify.mjs' verify.sh > verify-rest.sh
+          test $(($(wc -l < verify.sh) - $(wc -l < verify-rest.sh))) = 1
+          bash verify-rest.sh
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [360, 834, 1280, 1920]
+    env:
+      VW: ${{ matrix.width }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
       - run: npm ci --ignore-scripts
       - run: npx playwright install chromium --with-deps
-      - run: bash verify.sh
+      - run: |
+          node -e '
+          const fs = require("fs");
+          const a = fs.readFileSync("tools/e2e_verify.mjs", "utf8");
+          const b = a.replace("] of viewports) {", "] of viewports.filter((v) => String(v[0]) === process.env.VW)) {");
+          if (a === b) throw Error("nothing to split");
+          fs.writeFileSync("tools/shard.mjs", b.replaceAll("n.target.join(\" \")", "n.target.join(\" \") + \" \" + n.html + n.failureSummary"));'
+          node tools/shard.mjs
